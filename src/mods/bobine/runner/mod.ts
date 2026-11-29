@@ -6,19 +6,19 @@ import { runAsImmediate } from "@/libs/sql/mod.ts";
 import { RpcPaymentError } from "@/mods/bobine/errors/mod.ts";
 import { Readable, Writable } from "@hazae41/binary";
 import * as Wasm from "@hazae41/wasm";
-import { type Packable, Packed } from "@hazae41/webpack";
+import { Packed } from "@hazae41/webpack";
 import { connect, Database } from "@tursodatabase/database";
 import { Buffer } from "node:buffer";
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
 
-export interface Run {
+export interface Proof {
   readonly module: string,
   readonly method: string,
-  readonly params: Packable[]
+  readonly params: unknown[]
 
-  readonly result: Packable,
+  readonly result: unknown,
   readonly sparks: bigint
 
   readonly reads: [string, Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>][]
@@ -86,22 +86,22 @@ export class Runner {
     return digestOfPackAsHex
   }
 
-  async execute(module: string, method: string, params: Packable[], target?: Nullable<bigint>) {
+  async execute(module: string, method: string, params: unknown[], target?: Nullable<bigint>) {
     return await this.#run(1, module, method, params, target)
   }
 
-  async simulate(module: string, method: string, params: Packable[], target?: Nullable<bigint>) {
+  async simulate(module: string, method: string, params: unknown[], target?: Nullable<bigint>) {
     return await this.#run(2, module, method, params, target)
   }
 
-  async #run(mode: number, module: string, method: string, params: Packable[], target?: Nullable<bigint>): Promise<Run> {
+  async #run(mode: number, module: string, method: string, params: unknown[], target?: Nullable<bigint>): Promise<Proof> {
     let sparks = 0n
 
     const exports: WebAssembly.Imports = {}
 
     const logs = new Array<string>()
 
-    const caches = new Map<string, Map<Packable, Packable>>()
+    const caches = new Map<string, Map<unknown, unknown>>()
 
     const reads = new Array<[string, Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>]>()
     const writes = new Array<[string, Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>]>()
@@ -203,10 +203,10 @@ export class Runner {
         to_base64: (blob: Uint8Array<ArrayBuffer>): string => {
           return blob.toBase64()
         },
-        encode: (value: Packable): Uint8Array<ArrayBuffer> => {
+        encode: (value: unknown): Uint8Array<ArrayBuffer> => {
           return Packed.encode(value)
         },
-        decode: (blob: Uint8Array<ArrayBuffer>): Packable => {
+        decode: (blob: Uint8Array<ArrayBuffer>): unknown => {
           return Packed.decode(blob)
         }
       }
@@ -245,16 +245,16 @@ export class Runner {
       }
 
       imports["packs"] = {
-        create: (...values: Array<Packable>): Array<Packable> => {
+        create: (...values: Array<unknown>): Array<unknown> => {
           return values
         },
-        concat: (left: Array<Packable>, right: Array<Packable>): Array<Packable> => {
+        concat: (left: Array<unknown>, right: Array<unknown>): Array<unknown> => {
           return [...left, ...right]
         },
-        length: (pack: Array<Packable>): number => {
+        length: (pack: Array<unknown>): number => {
           return pack.length
         },
-        get(pack: Array<Packable>, index: number): Packable {
+        get(pack: Array<unknown>, index: number): unknown {
           const value = pack[index >>> 0]
 
           if (value === undefined)
@@ -373,7 +373,7 @@ export class Runner {
         load: (module: string): Uint8Array<ArrayBuffer> => {
           return readFileSync(join(this.path, "scripts", `${module}.wasm`))
         },
-        call: (module: string, method: string, params: Array<Packable>): [Packable] => {
+        call: (module: string, method: string, params: Array<unknown>): [unknown] => {
           if (exports[module] == null)
             load(module)
 
@@ -390,7 +390,7 @@ export class Runner {
       }
 
       imports["storage"] = {
-        set: (key: Packable, fresh: Packable): void => {
+        set: (key: unknown, fresh: unknown): void => {
           const cache = caches.get(module)!
 
           cache.set(key, fresh)
@@ -403,7 +403,7 @@ export class Runner {
 
           return
         },
-        get: async (key: Packable): Promise<[Packable] | null> => {
+        get: async (key: unknown): Promise<[unknown] | null> => {
           const cache = caches.get(module)!
 
           const stale = cache.get(key)

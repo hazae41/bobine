@@ -3,7 +3,6 @@
 import { Nullable } from "@/libs/nullable/mod.ts";
 import { Runner } from "@/mods/bobine/runner/mod.ts";
 import { RpcErr, RpcError, RpcMethodNotFoundError, RpcOk, RpcRequestInit } from "@hazae41/jsonrpc";
-import { Packable } from "@hazae41/webpack";
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -33,25 +32,25 @@ export class RpcWorkerServer {
     if (request.method === "create") {
       const [code, salt] = request.params as [Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>]
 
-      const pack = await this.runner.create(code, salt)
+      const digest = await this.runner.create(code, salt)
 
-      return pack
+      return digest
     }
 
     if (request.method === "execute") {
-      const [module, method, params, target] = request.params as [string, string, Packable[], Nullable<bigint>]
+      const [module, method, params, target] = request.params as [string, string, unknown[], Nullable<bigint>]
 
-      const proof = await this.runner.execute(module, method, params, target)
+      const result = await this.runner.execute(module, method, params, target)
 
-      return proof
+      return result
     }
 
     if (request.method === "simulate") {
-      const [module, method, params, target] = request.params as [string, string, Packable[], Nullable<bigint>]
+      const [module, method, params, target] = request.params as [string, string, unknown[], Nullable<bigint>]
 
-      const proof = await this.runner.simulate(module, method, params, target)
+      const result = await this.runner.simulate(module, method, params, target)
 
-      return proof
+      return result
     }
 
     throw new RpcMethodNotFoundError()
