@@ -28,11 +28,11 @@ export class RpcWorkerClient {
     return await this.#request<string>({ method: "create", params: [code, salt] })
   }
 
-  async execute(module: string, method: string, params: Uint8Array<ArrayBuffer>, target?: Nullable<bigint>) {
+  async execute(module: string, method: string, params: unknown[], target?: Nullable<bigint>) {
     return await this.#request<Proof>({ method: "execute", params: [module, method, params, target] })
   }
 
-  async simulate(module: string, method: string, params: Uint8Array<ArrayBuffer>, target?: Nullable<bigint>) {
+  async simulate(module: string, method: string, params: unknown[], target?: Nullable<bigint>) {
     return await this.#request<Proof>({ method: "simulate", params: [module, method, params, target] })
   }
 
