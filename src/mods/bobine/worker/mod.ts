@@ -24,10 +24,6 @@ export class RpcWorkerClient {
     return client
   }
 
-  async setup() {
-    return await this.#request<Uint8Array<ArrayBuffer>>({ method: "setup" })
-  }
-
   async create(code: Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuffer>) {
     return await this.#request<string>({ method: "create", params: [code, salt] })
   }
