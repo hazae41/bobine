@@ -28,7 +28,7 @@
   },
   "devDependencies": {
     "@hazae41/phobos": "^2.0.16",
-    "@hazae41/tscousin": "^1.0.28",
+    "@hazae41/tscousin": "^1.0.30",
     "@types/node": "^26.6.11",
     "typescript": "^7.0.2"
   },
