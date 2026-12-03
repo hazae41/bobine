@@ -244,23 +244,39 @@ export class Runner {
         }
       }
 
-      imports["packs"] = {
+      imports["tuples"] = {
         create: (...values: Array<unknown>): Array<unknown> => {
           return values
+        },
+        length: (tuple: Array<unknown>): number => {
+          return tuple.length
+        },
+        get(tuple: Array<unknown>, index: number): unknown {
+          return tuple[index >>> 0]
+        },
+        set(tuple: Array<unknown>, index: number, value: unknown): void {
+          tuple[index >>> 0] = value
         },
         concat: (left: Array<unknown>, right: Array<unknown>): Array<unknown> => {
           return [...left, ...right]
         },
-        length: (pack: Array<unknown>): number => {
-          return pack.length
+        slice(tuple: Array<unknown>, start: number, until: number): Array<unknown> {
+          return tuple.slice(start >>> 0, until >>> 0)
+        }
+      }
+
+      imports["records"] = {
+        create: (): Record<string, unknown> => {
+          return {}
         },
-        get(pack: Array<unknown>, index: number): unknown {
-          const value = pack[index >>> 0]
-
-          if (value === undefined)
-            throw new Error("Not found")
-
-          return value
+        get(record: Record<string, unknown>, key: string): unknown {
+          return record[key]
+        },
+        set(record: Record<string, unknown>, key: string, value: unknown): void {
+          record[key] = value
+        },
+        concat: (left: Record<string, unknown>, right: Record<string, unknown>): Record<string, unknown> => {
+          return { ...left, ...right }
         }
       }
 
@@ -403,13 +419,13 @@ export class Runner {
 
           return
         },
-        get: async (key: unknown): Promise<[unknown] | null> => {
+        get: async (key: unknown): Promise<unknown> => {
           const cache = caches.get(module)!
 
           const stale = cache.get(key)
 
           if (stale != null)
-            return [stale]
+            return stale
 
           const keyAsRaw = Packed.encode(key)
 
@@ -426,7 +442,7 @@ export class Runner {
 
           cache.set(key, fresh)
 
-          return [fresh]
+          return fresh
         }
       }
 
@@ -439,7 +455,7 @@ export class Runner {
       const refs = new Array<unknown>()
       const ptrs = new Map<unknown, number>()
 
-      imports["refs"] = {
+      imports["pointers"] = {
         numerize: (ref: unknown): number => {
           const stale = ptrs.get(ref)
 
