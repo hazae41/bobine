@@ -2,14 +2,15 @@
 
 import { meter } from "@/libs/metering/mod.ts";
 import { Nullable } from "@/libs/nullable/mod.ts";
-import { runAsImmediate } from "@/libs/sql/mod.ts";
+import { Config } from "@/mods/bobine/config/mod.ts";
 import { RpcPaymentError } from "@/mods/bobine/errors/mod.ts";
+import { RpcHelperClient } from "@/mods/bobine/helper/mod.ts";
 import { Readable, Writable } from "@hazae41/binary";
 import * as Wasm from "@hazae41/wasm";
 import { Packed } from "@hazae41/webpack";
-import { connect, Database } from "@tursodatabase/database";
+import { connect } from "@tursodatabase/database";
 import { Buffer } from "node:buffer";
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
 
@@ -32,12 +33,19 @@ export class Runner {
   private constructor(
     readonly uuid: string,
     readonly path: string,
-    readonly data: Database
+    readonly help: RpcHelperClient
   ) { }
 
-  static async setup(uuid: string, path: string) {
+  static async setup(path: string) {
     mkdirSync(join(path), { recursive: true })
     mkdirSync(join(path, "scripts"), { recursive: true })
+
+    using config = Config.read<{ uuid: string }>(path)
+
+    if (config.data.uuid == null)
+      config.data.uuid = crypto.randomUUID()
+
+    const { uuid } = config.data
 
     const data = await connect(join(path, "records.db"))
 
@@ -65,25 +73,15 @@ export class Runner {
       params BLOB NOT NULL
     );`)
 
-    return new Runner(uuid, path, data)
+    await data.close()
+
+    const help = await RpcHelperClient.spawn(path)
+
+    return new Runner(uuid, path, help)
   }
 
-  async create(code: Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuffer>) {
-    const pack = Writable.writeToBytes(new Packed([code, salt]))
-
-    const digestOfCodeAsRaw = new Uint8Array(await crypto.subtle.digest("SHA-256", code))
-    const digestOfPackAsRaw = new Uint8Array(await crypto.subtle.digest("SHA-256", pack))
-
-    const digestOfCodeAsHex = digestOfCodeAsRaw.toHex()
-    const digestOfPackAsHex = digestOfPackAsRaw.toHex()
-
-    if (!existsSync(join(this.path, "scripts", `${digestOfCodeAsHex}.wasm`)))
-      writeFileSync(join(this.path, "scripts", `${digestOfCodeAsHex}.wasm`), code)
-
-    if (!existsSync(join(this.path, "scripts", `${digestOfPackAsHex}.wasm`)))
-      symlinkSync(`./${digestOfCodeAsHex}.wasm`, join(this.path, "scripts", `${digestOfPackAsHex}.wasm`), "file")
-
-    return digestOfPackAsHex
+  create(code: Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuffer>) {
+    return this.help.requestSync<string>({ method: "bob_create", params: [code, salt] })
   }
 
   async execute(module: string, method: string, params: unknown[], target?: Nullable<bigint>) {
@@ -398,10 +396,12 @@ export class Runner {
 
           return [exports[module][method](...params)]
         },
-        create: async (code: Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuffer>): Promise<string> => {
+        create: (code: Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuffer>): string => {
           consume(code.length + salt.length)
 
-          return await this.create(code, salt)
+          const digest = this.create(code, salt)
+
+          return digest
         }
       }
 
@@ -419,7 +419,7 @@ export class Runner {
 
           return
         },
-        get: async (key: unknown): Promise<unknown> => {
+        get: (key: unknown): unknown => {
           const cache = caches.get(module)!
 
           const stale = cache.get(key)
@@ -429,12 +429,7 @@ export class Runner {
 
           const keyAsRaw = Packed.encode(key)
 
-          const row = await this.data.get(`SELECT value FROM events event WHERE event.module = ? AND event.key = ? ORDER BY event.nonce DESC LIMIT 1;`, module, keyAsRaw)
-
-          if (row == null)
-            return null
-
-          const valueAsRaw = new Uint8Array(row.value)
+          const valueAsRaw = this.help.requestSync<Uint8Array<ArrayBuffer>>({ method: "storage_get", params: [module, keyAsRaw] })
 
           reads.push([module, keyAsRaw, valueAsRaw])
 
@@ -479,20 +474,22 @@ export class Runner {
       }
 
       imports["sha256"] = {
-        digest: async (payload: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> => {
+        digest: (payload: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> => {
           consume(payload.length)
 
-          return new Uint8Array(await crypto.subtle.digest("SHA-256", payload))
+          const digest = this.help.requestSync<Uint8Array<ArrayBuffer>>({ method: "sha256_digest", params: [payload] })
+
+          return digest
         }
       }
 
       imports["ed25519"] = {
-        verify: async (pubkey: Uint8Array<ArrayBuffer>, signature: Uint8Array<ArrayBuffer>, payload: Uint8Array<ArrayBuffer>): Promise<boolean> => {
-          consume(payload.length)
+        verify: (identity: Uint8Array<ArrayBuffer>, signature: Uint8Array<ArrayBuffer>, message: Uint8Array<ArrayBuffer>): boolean => {
+          consume(message.length)
 
-          const material = await crypto.subtle.importKey("spki", pubkey, "Ed25519", true, ["verify"])
+          const verified = this.help.requestSync<boolean>({ method: "ed25519_verify", params: [identity, signature, message] })
 
-          return await crypto.subtle.verify("Ed25519", material, signature, payload)
+          return verified
         }
       }
 
@@ -559,16 +556,7 @@ export class Runner {
     if (!writes.length)
       return { module, method, params, logs, reads, writes, result, sparks }
 
-    await runAsImmediate(this.data, async (database) => {
-      const moment = await database.run(`INSERT INTO moments (epoch, module, method, params) VALUES (0, ?, ?, ?);`, module, method, params)
-
-      const writer = await database.prepare(`INSERT INTO events (moment, module, key, value) VALUES (?, ?, ?, ?);`)
-
-      for (const [module, key, value] of writes)
-        await writer.run(moment.lastInsertRowid, module, key, value)
-
-      return
-    })
+    this.help.requestSync({ method: "storage_set", params: [module, method, params, writes] })
 
     return { module, method, params, logs, reads, writes, result, sparks }
   }

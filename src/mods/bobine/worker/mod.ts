@@ -8,10 +8,8 @@ export class RpcWorkerClient {
     readonly worker: Worker
   ) { }
 
-  static async spawn(uuid: string, path: string) {
+  static async spawn(path: string) {
     const url = new URL(import.meta.resolve("./bin.js"))
-
-    url.searchParams.set("uuid", uuid)
 
     url.searchParams.set("path", path)
 
@@ -25,15 +23,15 @@ export class RpcWorkerClient {
   }
 
   async create(code: Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuffer>) {
-    return await this.#request<string>({ method: "create", params: [code, salt] })
+    return await this.#request<string>({ method: "bob_create", params: [code, salt] })
   }
 
   async execute(module: string, method: string, params: unknown[], target?: Nullable<bigint>) {
-    return await this.#request<Proof>({ method: "execute", params: [module, method, params, target] })
+    return await this.#request<Proof>({ method: "bob_execute", params: [module, method, params, target] })
   }
 
   async simulate(module: string, method: string, params: unknown[], target?: Nullable<bigint>) {
-    return await this.#request<Proof>({ method: "simulate", params: [module, method, params, target] })
+    return await this.#request<Proof>({ method: "bob_simulate", params: [module, method, params, target] })
   }
 
   async #request<T>(init: RpcRequestPreinit) {
