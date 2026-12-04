@@ -3,6 +3,7 @@
 import { Nullable } from "@/libs/nullable/mod.ts";
 import { Runner } from "@/mods/bobine/runner/mod.ts";
 import { RpcErr, RpcError, RpcMethodNotFoundError, RpcOk, RpcRequestInit, RpcRequestPreinit } from "@hazae41/jsonrpc";
+import { Packed } from "@hazae41/webpack";
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -12,11 +13,37 @@ export class RpcWorkerServer {
     readonly runner: Runner
   ) { }
 
+  static async setup(path: string) {
+    return new RpcWorkerServer(await Runner.setup(path))
+  }
+
   async respond(request: RpcRequestInit) {
     try {
       self.postMessage(new RpcOk(request.id, await this.#route(request)).toJSON())
     } catch (cause: unknown) {
       self.postMessage(new RpcErr(request.id, RpcError.rewrap(cause)).toJSON())
+    }
+  }
+
+  async respondSync(request: RpcRequestPreinit & { result: Int32Array<SharedArrayBuffer> }) {
+    try {
+      const result = Packed.encode(await this.#route(request))
+
+      request.result[0] = 1
+
+      request.result.buffer.grow(4 + result.length)
+
+      new Uint8Array(request.result.buffer).set(result, 4)
+
+      Atomics.notify(request.result, 0)
+
+      return
+    } catch {
+      request.result[0] = 2
+
+      Atomics.notify(request.result, 0)
+
+      return
     }
   }
 
@@ -71,7 +98,10 @@ async function main() {
   const server = new RpcWorkerServer(runner)
 
   self.addEventListener("message", async (event) => {
-    await server.respond(event.data)
+    if ("result" in event.data)
+      return await server.respondSync(event.data)
+    else
+      return await server.respond(event.data)
   }, { passive: true })
 
   self.postMessage({ id: null, result: "pong" })

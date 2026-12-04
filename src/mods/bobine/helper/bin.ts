@@ -1,20 +1,62 @@
 /// <reference lib="webworker" />
 
 import { runAsImmediate } from "@/libs/sql/mod.ts";
+import { Config } from "@/mods/bobine/config/mod.ts";
 import { RpcErr, RpcError, RpcMethodNotFoundError, RpcOk, RpcRequestInit, RpcRequestPreinit } from "@hazae41/jsonrpc";
 import { Packed } from "@hazae41/webpack";
 import { connect, Database } from "@tursodatabase/database";
-import { existsSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-declare const self: DedicatedWorkerGlobalScope;
+declare const self: DedicatedWorkerGlobalScope
 
 export class RpcHelperServer {
 
   constructor(
+    readonly uuid: string,
     readonly path: string,
     readonly data: Database
   ) { }
+
+  static async setup(path: string) {
+    mkdirSync(join(path), { recursive: true })
+    mkdirSync(join(path, "scripts"), { recursive: true })
+
+    using config = Config.read<{ uuid: string }>(path)
+
+    if (config.data.uuid == null)
+      config.data.uuid = crypto.randomUUID()
+
+    const { uuid } = config.data
+
+    const data = await connect(join(path, "records.db"))
+
+    await data.exec(`CREATE TABLE IF NOT EXISTS events (
+      nonce INTEGER PRIMARY KEY AUTOINCREMENT,
+
+      moment INTEGER NOT NULL,
+
+      module TEXT NOT NULL,
+      
+      key BLOB NOT NULL,
+
+      value BLOB NOT NULL
+    );`)
+
+    await data.exec(`CREATE TABLE IF NOT EXISTS moments (
+      nonce INTEGER PRIMARY KEY AUTOINCREMENT,
+      
+      epoch INTEGER NOT NULL,
+
+      module TEXT NOT NULL,
+
+      method TEXT NOT NULL,
+      
+      params BLOB NOT NULL
+    );`)
+
+    return new RpcHelperServer(uuid, path, data)
+  }
 
   async respond(request: RpcRequestInit) {
     try {
@@ -53,6 +95,14 @@ export class RpcHelperServer {
       // NOOP 
 
       return "pong"
+    }
+
+    if (request.method === "uuid") {
+      const _ = request.params
+
+      // NOOP
+
+      return this.uuid
     }
 
     if (request.method === "bob_create") {
@@ -99,6 +149,8 @@ export class RpcHelperServer {
 
         return
       })
+
+      return
     }
 
     if (request.method === "sha256_digest") {
@@ -130,9 +182,7 @@ async function main() {
   if (path == null)
     throw new Error()
 
-  const data = await connect(join(path, "records.db"))
-
-  const server = new RpcHelperServer(path, data)
+  const server = await RpcHelperServer.setup(path)
 
   self.addEventListener("message", async (event) => {
     if ("result" in event.data)

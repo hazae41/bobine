@@ -2,15 +2,13 @@
 
 import { meter } from "@/libs/metering/mod.ts";
 import { Nullable } from "@/libs/nullable/mod.ts";
-import { Config } from "@/mods/bobine/config/mod.ts";
 import { RpcPaymentError } from "@/mods/bobine/errors/mod.ts";
 import { RpcHelperClient } from "@/mods/bobine/helper/mod.ts";
 import { Readable, Writable } from "@hazae41/binary";
 import * as Wasm from "@hazae41/wasm";
 import { Packed } from "@hazae41/webpack";
-import { connect } from "@tursodatabase/database";
 import { Buffer } from "node:buffer";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
 
@@ -37,45 +35,9 @@ export class Runner {
   ) { }
 
   static async setup(path: string) {
-    mkdirSync(join(path), { recursive: true })
-    mkdirSync(join(path, "scripts"), { recursive: true })
-
-    using config = Config.read<{ uuid: string }>(path)
-
-    if (config.data.uuid == null)
-      config.data.uuid = crypto.randomUUID()
-
-    const { uuid } = config.data
-
-    const data = await connect(join(path, "records.db"))
-
-    await data.exec(`CREATE TABLE IF NOT EXISTS events (
-      nonce INTEGER PRIMARY KEY AUTOINCREMENT,
-
-      moment INTEGER NOT NULL,
-
-      module TEXT NOT NULL,
-      
-      key BLOB NOT NULL,
-
-      value BLOB NOT NULL
-    );`)
-
-    await data.exec(`CREATE TABLE IF NOT EXISTS moments (
-      nonce INTEGER PRIMARY KEY AUTOINCREMENT,
-      
-      epoch INTEGER NOT NULL,
-
-      module TEXT NOT NULL,
-
-      method TEXT NOT NULL,
-      
-      params BLOB NOT NULL
-    );`)
-
-    await data.close()
-
     const help = await RpcHelperClient.spawn(path)
+
+    const uuid = await help.request<string>({ method: "uuid" })
 
     return new Runner(uuid, path, help)
   }
