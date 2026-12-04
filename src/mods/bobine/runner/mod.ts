@@ -391,7 +391,10 @@ export class Runner {
 
           const keyAsRaw = Packed.encode(key)
 
-          const valueAsRaw = this.help.requestSync<Uint8Array<ArrayBuffer>>({ method: "storage_get", params: [module, keyAsRaw] })
+          const valueAsRaw = this.help.requestSync<Nullable<Uint8Array<ArrayBuffer>>>({ method: "storage_get", params: [module, keyAsRaw] })
+
+          if (valueAsRaw == null)
+            return null
 
           reads.push([module, keyAsRaw, valueAsRaw])
 
