@@ -166,12 +166,8 @@ export class Runner {
         encode: (value: unknown): Uint8Array<ArrayBuffer> => {
           return Packed.encode(value)
         },
-        decode: (blob: Uint8Array<ArrayBuffer>): Nullable<[unknown]> => {
-          try {
-            return [Packed.decode(blob)]
-          } catch {
-            return
-          }
+        decode: (blob: Uint8Array<ArrayBuffer>): unknown => {
+          return Packed.decode(blob)
         }
       }
 
@@ -218,10 +214,8 @@ export class Runner {
         get(tuple: Array<unknown>, index: number): Nullable<[unknown]> {
           const i = index >>> 0
 
-          if (i < 0)
-            return
-          if (i >= tuple.length)
-            return
+          if (tuple[i] === undefined)
+            return null
 
           return [tuple[i]]
         },
@@ -241,10 +235,10 @@ export class Runner {
           return {}
         },
         get(record: Record<string, unknown>, key: string): Nullable<[unknown]> {
-          if (key in record)
-            return [record[key]]
+          if (record[key] === undefined)
+            return null
           else
-            return
+            return [record[key]]
         },
         set(record: Record<string, unknown>, key: string, value: unknown): void {
           record[key] = value
@@ -375,18 +369,14 @@ export class Runner {
         load: (module: string): Uint8Array<ArrayBuffer> => {
           return readFileSync(join(this.path, "scripts", `${module}.wasm`))
         },
-        call: (module: string, method: string, params: Array<unknown>): Nullable<[unknown]> => {
+        call: (module: string, method: string, params: Array<unknown>): [unknown] => {
           if (exports[module] == null)
             load(module)
 
           if (typeof exports[module][method] !== "function")
-            throw new Error("Not found")
+            throw new Error("Method not found")
 
-          try {
-            return [exports[module][method](...params)]
-          } catch {
-            return
-          }
+          return [exports[module][method](...params)]
         },
         create: (code: Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuffer>): string => {
           consume(code.length + salt.length)
@@ -424,7 +414,7 @@ export class Runner {
           const valueAsRaw = this.help.requestSync<Nullable<Uint8Array<ArrayBuffer>>>({ method: "storage_get", params: [module, keyAsRaw] })
 
           if (valueAsRaw == null)
-            return
+            return null
 
           reads.push([module, keyAsRaw, valueAsRaw])
 
@@ -442,29 +432,29 @@ export class Runner {
         }
       }
 
-      const refs = new Array<unknown>()
+      const vals = new Array<unknown>()
       const ptrs = new Map<unknown, number>()
 
       imports["pointers"] = {
-        numerize: (ref: unknown): number => {
-          const stale = ptrs.get(ref)
+        numerize: (val: unknown): number => {
+          const stale = ptrs.get(val)
 
           if (stale != null)
             return stale
 
-          const fresh = refs.push(ref) - 1
+          const fresh = vals.push(val) - 1
 
-          ptrs.set(ref, fresh)
+          ptrs.set(val, fresh)
 
           return fresh
         },
-        denumerize: (ptr: number): unknown => {
-          const ref = refs.at(ptr >>> 0)
+        denumerize: (ptr: number): Nullable<[unknown]> => {
+          const val = vals.at(ptr >>> 0)
 
-          if (ref == null)
-            throw new Error("Not found")
+          if (val === undefined)
+            return null
 
-          return ref
+          return [val]
         }
       }
 
@@ -539,10 +529,7 @@ export class Runner {
     const { instance } = load(module)
 
     if (typeof instance.exports[method] !== "function")
-      throw new Error("Not found")
-
-    if (!Array.isArray(params))
-      throw new Error("Params is not an array")
+      throw new Error("Method not found")
 
     const result = await instance.exports[method](...params)
 
