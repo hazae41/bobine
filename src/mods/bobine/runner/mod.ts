@@ -166,8 +166,12 @@ export class Runner {
         encode: (value: unknown): Uint8Array<ArrayBuffer> => {
           return Packed.encode(value)
         },
-        decode: (blob: Uint8Array<ArrayBuffer>): unknown => {
-          return Packed.decode(blob)
+        decode: (blob: Uint8Array<ArrayBuffer>): Nullable<[unknown]> => {
+          try {
+            return [Packed.decode(blob)]
+          } catch {
+            return
+          }
         }
       }
 
@@ -211,8 +215,15 @@ export class Runner {
         length: (tuple: Array<unknown>): number => {
           return tuple.length
         },
-        get(tuple: Array<unknown>, index: number): unknown {
-          return tuple[index >>> 0]
+        get(tuple: Array<unknown>, index: number): Nullable<[unknown]> {
+          const i = index >>> 0
+
+          if (i < 0)
+            return
+          if (i >= tuple.length)
+            return
+
+          return [tuple[i]]
         },
         set(tuple: Array<unknown>, index: number, value: unknown): void {
           tuple[index >>> 0] = value
@@ -229,14 +240,29 @@ export class Runner {
         create: (): Record<string, unknown> => {
           return {}
         },
-        get(record: Record<string, unknown>, key: string): unknown {
-          return record[key]
+        get(record: Record<string, unknown>, key: string): Nullable<[unknown]> {
+          if (key in record)
+            return [record[key]]
+          else
+            return
         },
         set(record: Record<string, unknown>, key: string, value: unknown): void {
           record[key] = value
         },
         concat: (left: Record<string, unknown>, right: Record<string, unknown>): Record<string, unknown> => {
           return { ...left, ...right }
+        },
+        entries: (record: Record<string, unknown>): [string, unknown][] => {
+          return Object.entries(record)
+        }
+      }
+
+      imports["wraps"] = {
+        wrap: (value: unknown) => {
+          return [value]
+        },
+        unwrap: (value: [unknown]) => {
+          return value[0]
         }
       }
 
@@ -349,14 +375,18 @@ export class Runner {
         load: (module: string): Uint8Array<ArrayBuffer> => {
           return readFileSync(join(this.path, "scripts", `${module}.wasm`))
         },
-        call: (module: string, method: string, params: Array<unknown>): [unknown] => {
+        call: (module: string, method: string, params: Array<unknown>): Nullable<[unknown]> => {
           if (exports[module] == null)
             load(module)
 
           if (typeof exports[module][method] !== "function")
             throw new Error("Not found")
 
-          return [exports[module][method](...params)]
+          try {
+            return [exports[module][method](...params)]
+          } catch {
+            return
+          }
         },
         create: (code: Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuffer>): string => {
           consume(code.length + salt.length)
@@ -381,20 +411,20 @@ export class Runner {
 
           return
         },
-        get: (key: unknown): unknown => {
+        get: (key: unknown): Nullable<[unknown]> => {
           const cache = caches.get(module)!
 
           const stale = cache.get(key)
 
           if (stale != null)
-            return stale
+            return [stale]
 
           const keyAsRaw = Packed.encode(key)
 
           const valueAsRaw = this.help.requestSync<Nullable<Uint8Array<ArrayBuffer>>>({ method: "storage_get", params: [module, keyAsRaw] })
 
           if (valueAsRaw == null)
-            return null
+            return
 
           reads.push([module, keyAsRaw, valueAsRaw])
 
@@ -402,7 +432,7 @@ export class Runner {
 
           cache.set(key, fresh)
 
-          return fresh
+          return [fresh]
         }
       }
 
@@ -439,10 +469,10 @@ export class Runner {
       }
 
       imports["sha256"] = {
-        digest: (payload: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> => {
-          consume(payload.length)
+        digest: (message: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> => {
+          consume(message.length)
 
-          const digest = this.help.requestSync<Uint8Array<ArrayBuffer>>({ method: "sha256_digest", params: [payload] })
+          const digest = this.help.requestSync<Uint8Array<ArrayBuffer>>({ method: "sha256_digest", params: [message] })
 
           return digest
         }
