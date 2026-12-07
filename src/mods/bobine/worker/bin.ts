@@ -56,6 +56,14 @@ export class RpcWorkerServer {
       return "pong"
     }
 
+    if (request.method === "bob_uuid") {
+      const _ = request.params
+
+      // NOOP
+
+      return this.runner.uuid
+    }
+
     if (request.method === "bob_create") {
       const [code, salt] = request.params as [Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>]
 

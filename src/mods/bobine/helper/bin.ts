@@ -97,7 +97,7 @@ export class RpcHelperServer {
       return "pong"
     }
 
-    if (request.method === "uuid") {
+    if (request.method === "bob_uuid") {
       const _ = request.params
 
       // NOOP

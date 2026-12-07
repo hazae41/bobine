@@ -37,7 +37,7 @@ export class Runner {
   static async setup(path: string) {
     const help = await RpcHelperClient.spawn(path)
 
-    const uuid = await help.request<string>({ method: "uuid" })
+    const uuid = await help.request<string>({ method: "bob_uuid" })
 
     return new Runner(uuid, path, help)
   }
