@@ -61,9 +61,21 @@ export class RpcHelperServer {
 
   async respond(request: RpcRequestInit) {
     try {
-      self.postMessage(new RpcOk(request.id, await this.#route(request)).toJSON())
+      const result = await this.#route(request)
+
+      // debug(result)
+
+      self.postMessage(new RpcOk(request.id, result).toJSON())
+
+      return
     } catch (cause: unknown) {
-      self.postMessage(new RpcErr(request.id, RpcError.rewrap(cause)).toJSON())
+      const error = RpcError.rewrap(cause)
+
+      debug(cause)
+
+      self.postMessage(new RpcErr(request.id, error).toJSON())
+
+      return
     }
   }
 

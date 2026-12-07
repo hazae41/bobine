@@ -28,9 +28,9 @@ export class RpcWorkerServer {
 
       return
     } catch (cause: unknown) {
-      debug(cause)
-
       const error = RpcError.rewrap(cause)
+
+      debug(cause)
 
       self.postMessage(new RpcErr(request.id, error).toJSON())
 
