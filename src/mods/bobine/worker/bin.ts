@@ -40,19 +40,25 @@ export class RpcWorkerServer {
 
   async respondSync(request: RpcRequestPreinit & { result: Int32Array<SharedArrayBuffer> }) {
     try {
-      const result = Packed.encode(await this.#route(request))
+      const result = await this.#route(request)
 
-      request.result[0] = 1
+      // debug(result)
 
-      request.result.buffer.grow(4 + result.length)
+      const packed = Packed.encode(result)
 
-      new Uint8Array(request.result.buffer).set(result, 4)
+      request.result.buffer.grow(4 + packed.length)
+
+      new Uint8Array(request.result.buffer).set(packed, 4)
+
+      Atomics.store(request.result, 0, 1)
 
       Atomics.notify(request.result, 0)
 
       return
-    } catch {
-      request.result[0] = 2
+    } catch (cause: unknown) {
+      debug(cause)
+
+      Atomics.store(request.result, 0, 2)
 
       Atomics.notify(request.result, 0)
 

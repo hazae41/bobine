@@ -75,11 +75,11 @@ export class RpcHelperServer {
 
       const packed = Packed.encode(result)
 
-      request.result[0] = 1
-
       request.result.buffer.grow(4 + packed.length)
 
       new Uint8Array(request.result.buffer).set(packed, 4)
+
+      Atomics.store(request.result, 0, 1)
 
       Atomics.notify(request.result, 0)
 
@@ -87,7 +87,7 @@ export class RpcHelperServer {
     } catch (cause: unknown) {
       debug(cause)
 
-      request.result[0] = 2
+      Atomics.store(request.result, 0, 2)
 
       Atomics.notify(request.result, 0)
 

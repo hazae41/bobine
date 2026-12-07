@@ -33,8 +33,8 @@ export class RpcHelperClient {
 
     this.worker.postMessage({ method, params, result })
 
-    if (Atomics.wait(result, 0, 0) !== "ok")
-      throw new Error("Failed to wait")
+    while (Atomics.load(result, 0) === 0)
+      Atomics.wait(result, 0, 0)
     if (result[0] !== 1)
       throw new Error("Internal error")
 
