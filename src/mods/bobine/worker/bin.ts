@@ -22,7 +22,7 @@ export class RpcWorkerServer {
     try {
       const result = await this.#route(request)
 
-      debug(result)
+      // debug(result)
 
       self.postMessage(new RpcOk(request.id, result).toJSON())
 
@@ -30,7 +30,9 @@ export class RpcWorkerServer {
     } catch (cause: unknown) {
       debug(cause)
 
-      self.postMessage(new RpcErr(request.id, RpcError.rewrap(cause)).toJSON())
+      const error = RpcError.rewrap(cause)
+
+      self.postMessage(new RpcErr(request.id, error).toJSON())
 
       return
     }

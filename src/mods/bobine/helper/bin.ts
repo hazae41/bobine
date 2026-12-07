@@ -71,7 +71,7 @@ export class RpcHelperServer {
     try {
       const result = await this.#route(request)
 
-      debug(result)
+      // debug(result)
 
       const packed = Packed.encode(result)
 
