@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 
+import { debug } from "@/libs/debug/mod.ts";
 import { runAsImmediate } from "@/libs/sql/mod.ts";
 import { Config } from "@/mods/bobine/config/mod.ts";
 import { RpcErr, RpcError, RpcMethodNotFoundError, RpcOk, RpcRequestInit, RpcRequestPreinit } from "@hazae41/jsonrpc";
@@ -80,7 +81,7 @@ export class RpcHelperServer {
 
       return
     } catch (e: unknown) {
-      console.error(e)
+      debug(e)
 
       request.result[0] = 2
 
