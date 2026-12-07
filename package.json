@@ -23,7 +23,7 @@
     "@hazae41/binary": "^2.1.1",
     "@hazae41/jsonrpc": "^1.2.1",
     "@hazae41/wasm": "^1.0.2",
-    "@hazae41/webpack": "^1.0.1",
+    "@hazae41/webpack": "^1.0.3",
     "@tursodatabase/database": "^0.8.4"
   },
   "devDependencies": {
