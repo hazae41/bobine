@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 
+import { debug } from "@/libs/debug/mod.ts";
 import { Nullable } from "@/libs/nullable/mod.ts";
 import { Runner } from "@/mods/bobine/runner/mod.ts";
 import { RpcErr, RpcError, RpcMethodNotFoundError, RpcOk, RpcRequestInit, RpcRequestPreinit } from "@hazae41/jsonrpc";
@@ -19,9 +20,19 @@ export class RpcWorkerServer {
 
   async respond(request: RpcRequestInit) {
     try {
-      self.postMessage(new RpcOk(request.id, await this.#route(request)).toJSON())
+      const result = await this.#route(request)
+
+      debug(result)
+
+      self.postMessage(new RpcOk(request.id, result).toJSON())
+
+      return
     } catch (cause: unknown) {
+      debug(cause)
+
       self.postMessage(new RpcErr(request.id, RpcError.rewrap(cause)).toJSON())
+
+      return
     }
   }
 

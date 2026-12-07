@@ -69,13 +69,17 @@ export class RpcHelperServer {
 
   async respondSync(request: RpcRequestPreinit & { result: Int32Array<SharedArrayBuffer> }) {
     try {
-      const result = Packed.encode(await this.#route(request))
+      const result = await this.#route(request)
+
+      debug(result)
+
+      const packed = Packed.encode(result)
 
       request.result[0] = 1
 
-      request.result.buffer.grow(4 + result.length)
+      request.result.buffer.grow(4 + packed.length)
 
-      new Uint8Array(request.result.buffer).set(result, 4)
+      new Uint8Array(request.result.buffer).set(packed, 4)
 
       Atomics.notify(request.result, 0)
 
