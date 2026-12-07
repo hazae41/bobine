@@ -67,7 +67,7 @@ export class RpcWorkerServer {
     if (request.method === "bob_create") {
       const [code, salt] = request.params as [Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>]
 
-      const digest = this.runner.create(code, salt)
+      const digest = this.runner.createSync(code, salt)
 
       return digest
     }

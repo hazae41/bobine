@@ -42,7 +42,11 @@ export class Runner {
     return new Runner(uuid, path, help)
   }
 
-  create(code: Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuffer>) {
+  async create(code: Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuffer>) {
+    return await this.help.request<string>({ method: "bob_create", params: [code, salt] })
+  }
+
+  createSync(code: Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuffer>) {
     return this.help.requestSync<string>({ method: "bob_create", params: [code, salt] })
   }
 
@@ -381,7 +385,7 @@ export class Runner {
         create: (code: Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuffer>): string => {
           consume(code.length + salt.length)
 
-          const digest = this.create(code, salt)
+          const digest = this.createSync(code, salt)
 
           return digest
         }

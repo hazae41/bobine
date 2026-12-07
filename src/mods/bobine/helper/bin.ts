@@ -79,7 +79,9 @@ export class RpcHelperServer {
       Atomics.notify(request.result, 0)
 
       return
-    } catch {
+    } catch (e: unknown) {
+      console.error(e)
+
       request.result[0] = 2
 
       Atomics.notify(request.result, 0)
@@ -164,7 +166,7 @@ export class RpcHelperServer {
     if (request.method === "ed25519_verify") {
       const [identity, signature, message] = request.params as [Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>]
 
-      const material = await crypto.subtle.importKey("spki", identity, "Ed25519", true, ["verify"])
+      const material = await crypto.subtle.importKey("raw", identity, "Ed25519", true, ["verify"])
 
       return await crypto.subtle.verify("Ed25519", material, signature, message)
     }
