@@ -84,8 +84,8 @@ export class RpcHelperServer {
       Atomics.notify(request.result, 0)
 
       return
-    } catch (e: unknown) {
-      debug(e)
+    } catch (cause: unknown) {
+      debug(cause)
 
       request.result[0] = 2
 
