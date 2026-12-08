@@ -355,7 +355,7 @@ export class Runner {
           return left > right ? left : right
         },
         from_base16: (text: string): bigint => {
-          return BigInt("0x" + text)
+          return BigInt("0x0" + text)
         },
         to_base16: (bigint: bigint): string => {
           return bigint.toString(16)
