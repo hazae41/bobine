@@ -2,9 +2,11 @@
 
 import { meter } from "@/libs/metering/mod.ts";
 import { Nullable } from "@/libs/nullable/mod.ts";
-import { RpcPaymentError } from "@/mods/bobine/errors/mod.ts";
 import { RpcHelperClient } from "@/mods/bobine/helper/mod.ts";
 import { Readable, Writable } from "@hazae41/binary";
+import { RpcError } from "@hazae41/jsonrpc";
+import { keccak256 } from "@hazae41/keccak256";
+import { secp256k1 } from "@hazae41/secp256k1";
 import * as Wasm from "@hazae41/wasm";
 import { Packed } from "@hazae41/webpack";
 import { Buffer } from "node:buffer";
@@ -79,7 +81,7 @@ export class Runner {
         return
 
       if (sparks > target)
-        throw new RpcPaymentError("Out of sparks")
+        throw new RpcError(-32002, "Out of sparks")
 
       return
     }
@@ -385,9 +387,9 @@ export class Runner {
         create: (code: Uint8Array<ArrayBuffer>, salt: Uint8Array<ArrayBuffer>): string => {
           consume(code.length + salt.length)
 
-          const digest = this.createSync(code, salt)
+          const module = this.createSync(code, salt)
 
-          return digest
+          return module
         }
       }
 
@@ -472,13 +474,34 @@ export class Runner {
         }
       }
 
+      imports["keccak256"] = {
+        digest: (message: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> => {
+          consume(message.length)
+
+          const digest = keccak256.digest(message)
+
+          return digest
+        }
+      }
+
       imports["ed25519"] = {
         verify: (identity: Uint8Array<ArrayBuffer>, signature: Uint8Array<ArrayBuffer>, message: Uint8Array<ArrayBuffer>): boolean => {
-          consume(message.length)
+          consume(identity.length + signature.length + message.length)
 
           const verified = this.help.requestSync<boolean>({ method: "ed25519_verify", params: [identity, signature, message] })
 
           return verified
+        }
+      }
+
+      imports["secp256k1"] = {
+        recover: (signature: Uint8Array<ArrayBuffer>, digest: Uint8Array<ArrayBuffer>): Uint8Array<ArrayBuffer> => {
+          consume(signature.length + digest.length)
+
+          const $signature = secp256k1.Signature.import(signature)
+          const $publickey = secp256k1.PublicKey.recover(digest, $signature)
+
+          return $publickey.export(false)
         }
       }
 
