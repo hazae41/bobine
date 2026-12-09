@@ -1,5 +1,6 @@
 // deno-lint-ignore-file no-unused-vars no-explicit-any
 
+import { base16 } from "@/libs/base16/mod.ts";
 import { meter } from "@/libs/metering/mod.ts";
 import { Nullable } from "@/libs/nullable/mod.ts";
 import { RpcHelperClient } from "@/mods/bobine/helper/mod.ts";
@@ -364,7 +365,7 @@ export class Runner {
           return BigInt("0x0" + text)
         },
         to_base16: (bigint: bigint): string => {
-          return bigint.toString(16)
+          return base16.padStart(bigint.toString(16))
         },
         from_base10: (text: string): bigint => {
           return BigInt(text)
