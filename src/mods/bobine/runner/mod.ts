@@ -137,6 +137,9 @@ export class Runner {
 
           view.set(blob)
         },
+        create: (length: number): Uint8Array<ArrayBuffer> => {
+          return new Uint8Array(length)
+        },
         length: (blob: Uint8Array<ArrayBuffer>): number => {
           return blob.length
         },
