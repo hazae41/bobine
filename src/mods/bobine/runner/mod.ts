@@ -312,6 +312,9 @@ export class Runner {
         neg: (value: bigint): bigint => {
           return -value
         },
+        abs: (value: bigint): bigint => {
+          return value < 0n ? -value : value
+        },
         add: (left: bigint, right: bigint): bigint => {
           return left + right
         },
